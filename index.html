@@ -58,6 +58,7 @@ button:focus-visible { outline: 3px solid var(--yellow); outline-offset: 3px; }
 .hearts svg.lost { animation: heartLost .5s ease-out; }
 @keyframes heartLost { 0% { transform: scale(1.8); } 100% { transform: scale(1); } }
 .level { font-size: 12px; font-weight: 800; letter-spacing: .14em; color: var(--ink-2); }
+.rush-rule { padding: 4px 0; font-size: 10px; line-height: 18px; font-weight: 900; color: #FF7A5C; white-space: nowrap; }
 .misses { display: flex; gap: 4px; }
 .misses i { position: relative; width: 14px; height: 14px; opacity: .3; }
 .misses i::before, .misses i::after { content: ''; position: absolute; left: 5.75px; top: 0; width: 2.5px; height: 14px; border-radius: 2px; background: #fff; transform: rotate(45deg); }
@@ -200,6 +201,7 @@ button:focus-visible { outline: 3px solid var(--yellow); outline-offset: 3px; }
   <div class="hud" id="hud" hidden>
     <div class="hud-left">
       <div class="hearts" id="hearts" aria-label="3 hearts left"></div>
+      <div class="rush-rule" id="rush-rule" hidden>CHILI = GAME OVER</div>
       <div class="misses" id="misses" role="img" aria-label="0 of 6 foods got away"></div>
       <div class="level num" id="level">LEVEL 1</div>
     </div>
@@ -2988,7 +2990,7 @@ varying vec2 vUv; varying vec2 vL; varying vec2 vR; varying vec2 vT; varying vec
       Snd.play('sizzle');
       if (!G.seenChili) {
         G.seenChili = true;
-        texts.push({ x: W / 2, y: H * 0.3, text: "DON'T SLICE THE CHILI!", color: '#FF5A3A', life: 2, max: 2, size: 28, vy: -10 });
+        texts.push({ x: W / 2, y: H * 0.3, text: mode === 'rush' ? 'CHILI = GAME OVER!' : "DON'T SLICE THE CHILI!", color: '#FF5A3A', life: 2, max: 2, size: 28, vy: -10 });
       }
     }
     return s;
@@ -3213,18 +3215,20 @@ varying vec2 vUv; varying vec2 vL; varying vec2 vR; varying vec2 vT; varying vec
 
   // the hot chili: it bursts into flame, costs 200 and a heart
   function bombHit(s) {
-    G.score = Math.max(0, G.score - 200);
+    const ends = mode === 'rush'; // Rush: no hearts, the first chili is the end (the score stays)
+    if (!ends) G.score = Math.max(0, G.score - 200);
     sparks(s.x, s.y, '#FF5A1A', 2.2);
     sparks(s.x, s.y, '#FFE14A', 1);
     blast(s.x, s.y, TYPES[s.type].neb, 14, 1000, s.r * 0.6, 0.6);
     if (!fluid) puffs(s.x, s.y, '#FF3A0A', s.r * 1.5);
     if (fluid) { fluid.flash = 0.3; fluid.flashColor = [1, 0.45, 0.2]; }
     parts.push({ kind: 'ring', x: s.x, y: s.y, r0: s.r, r1: s.r * 7, life: 0.55, max: 0.55, color: '#FF6A1A', w: 12 * S });
-    texts.push({ x: s.x, y: s.y - s.r, text: 'TOO SPICY! -200', color: '#FF5533', life: 1.1, max: 1.1, size: 30, vy: -50 });
+    texts.push({ x: s.x, y: s.y - s.r, text: ends ? 'TOO SPICY!' : 'TOO SPICY! -200', color: '#FF5533', life: 1.1, max: 1.1, size: 30, vy: -50 });
     shake = 1;
     Snd.play('burn');
     buzz([80, 40, 80]);
-    loseHeart();
+    if (ends) die('chili');
+    else loseHeart();
   }
 
   function loseHeart() {
@@ -3419,7 +3423,7 @@ varying vec2 vUv; varying vec2 vL; varying vec2 vR; varying vec2 vT; varying vec
   }
   function revive() {
     if (G.overWhy === 'missed') G.misses = Math.max(0, MISS_MAX - 2);
-    else G.hearts = 1;
+    else if (mode !== 'rush') G.hearts = 1;
     for (const s of spirits) s.dead = true;
     G.dying = 0;
     G.spawnT = 1.4;
@@ -3459,7 +3463,8 @@ varying vec2 vUv; varying vec2 vL; varying vec2 vR; varying vec2 vT; varying vec
     fading = [];
     hud.reset();
     $('timer').hidden = mode === 'endless';
-    $('hearts').hidden = mode === 'zen';
+    $('hearts').hidden = mode !== 'endless';
+    $('rush-rule').hidden = mode !== 'rush';
     $('misses').hidden = mode === 'zen';
     show(null);
     try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then((l) => (G.lock = l)).catch(() => {}); } catch (e) { /* optional */ }
@@ -3501,7 +3506,7 @@ varying vec2 vUv; varying vec2 vL; varying vec2 vR; varying vec2 vT; varying vec
     const best = store.get(bestKey(), 0);
     G.isBest = G.score > best;
     if (G.isBest) store.set(bestKey(), G.score);
-    $('over-title').textContent = G.overWhy === 'time' ? "TIME'S UP!" : G.overWhy === 'missed' ? 'TOO MANY GOT AWAY' : 'GAME OVER';
+    $('over-title').textContent = G.overWhy === 'time' ? "TIME'S UP!" : G.overWhy === 'missed' ? 'TOO MANY GOT AWAY' : G.overWhy === 'chili' ? 'YOU SLICED THE CHILI!' : 'GAME OVER';
     $('over-score').textContent = G.score.toLocaleString('en-US');
     $('over-new').hidden = !G.isBest;
     $('over-best').textContent = Math.max(best, G.score).toLocaleString('en-US');
@@ -4208,7 +4213,7 @@ varying vec2 vUv; varying vec2 vL; varying vec2 vR; varying vec2 vT; varying vec
     const g = gravity(), up = (h) => -Math.sqrt(2 * g * h * H), gap = 30 * S * 2.4;
     G.queue.push({ at: 0.4, type: 'watermelon', opts: { x: W / 2, vx: 0, vy: up(0.6) }, say: 'SWIPE TO SLICE!' });
     ['orange', 'kiwi', 'apple'].forEach((type, i) => G.queue.push({ at: 3.4, type, opts: { x: W / 2 + (i - 1) * gap, vx: 0, vy: up(0.62) }, say: i ? '' : 'ALL 3 IN ONE SWIPE!' }));
-    G.queue.push({ at: 6.9, type: 'chili', opts: { x: W / 2, vx: 0, vy: up(0.55) }, say: 'NEVER SLICE THE CHILI!', slow: true });
+    G.queue.push({ at: 6.9, type: 'chili', opts: { x: W / 2, vx: 0, vy: up(0.55) }, say: mode === 'rush' ? 'CHILI = GAME OVER!' : 'NEVER SLICE THE CHILI!', slow: true });
   }
 
   // a food fell away uncut
@@ -4450,6 +4455,9 @@ varying vec2 vUv; varying vec2 vL; varying vec2 vR; varying vec2 vT; varying vec
     const be = store.get('ss.best.endless', 0), br = store.get('ss.best.rush', 0), bz = store.get('ss.best.zen', 0);
     const bests = [['Endless', be], ['Rush', br], ['Zen', bz]].filter(([, v]) => v > 0).map(([k, v]) => `${k} ${v.toLocaleString('en-US')}`);
     $('menu-best').textContent = bests.length ? 'Best · ' + bests.join(' · ') : COARSE ? 'Swipe across the screen to slice' : 'Move the mouse fast to slice (or hold and drag)';
+    $('how').innerHTML = mode === 'rush' ? 'You have 60 seconds. Slice the <b>hot chili</b> once and it is <b>game over</b>. Don\'t let <b>6</b> fall away.'
+      : mode === 'zen' ? 'Relax for 90 seconds. No chili, nothing to lose.'
+      : 'Slice everything. Don\'t let <b>6</b> fall away. Never slice the <b>hot chili</b>.';
     $('b-calm').textContent = 'Calm effects: ' + (store.get('ss.calm', false) ? 'on' : 'off');
     $('b-calm').setAttribute('aria-pressed', String(!!store.get('ss.calm', false)));
     $('app').classList.toggle('calm', REDUCED);
