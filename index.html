@@ -145,6 +145,7 @@ button:focus-visible { outline: 3px solid var(--yellow); outline-offset: 3px; }
 .ch-time i { display: block; height: 100%; background: var(--yellow); transform-origin: left center; animation: chT 6s linear forwards; }
 @keyframes chT { to { transform: scaleX(0); } }
 #ch-yes:disabled { opacity: .6; }
+@media (max-height: 430px) { #chance .panel { gap: 7px; padding-top: 10px; padding-bottom: 10px; } #chance .big { font-size: 40px; } #ch-yes { min-height: 50px; padding-top: 8px; padding-bottom: 8px; } }
 .fps { position: absolute; left: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); z-index: 60; max-width: calc(100% - 16px); font: 800 11px/1.25 ui-monospace, Menlo, monospace; color: #5CFF8A; background: rgba(0, 0, 0, .65); padding: 4px 7px; border-radius: 8px; pointer-events: none; }
 .xp { width: 100%; display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 800; color: var(--ink-2); text-align: left; }
 .xp b { color: var(--yellow); }
@@ -3943,7 +3944,11 @@ varying vec2 vUv; varying vec2 vL; varying vec2 vR; varying vec2 vT; varying vec
     reset() { this.last = {}; this.heartsLost = false; },
     set(id, key, v, fn) { if (this.last[key] === v) return; this.last[key] = v; fn($(id), v); },
     update() {
-      this.set('score', 'score', G.score, (el, v) => (el.textContent = v.toLocaleString('en-US')));
+      this.set('score', 'score', G.score, (el, v) => {
+        const t = v.toLocaleString('en-US');
+        if (el.textContent.length !== t.length) el.style.fontSize = 'max(16px, min(clamp(34px, 10vw, 50px), calc((100vw - 232px) / ' + (t.length * 0.6).toFixed(2) + ')))';
+        el.textContent = t;
+      });
       this.set('level', 'level', G.level, (el, v) => (el.textContent = 'LEVEL ' + v));
       if (this.last.hearts !== G.hearts) {
         const box = $('hearts');
