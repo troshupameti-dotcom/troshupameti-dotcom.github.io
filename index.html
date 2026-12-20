@@ -295,7 +295,7 @@ button:focus-visible { outline: 3px solid var(--yellow); outline-offset: 3px; }
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const REDUCED_OS = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let REDUCED = REDUCED_OS;
-  const COARSE = matchMedia('(pointer: coarse)').matches;
+  const COARSE = matchMedia('(pointer: coarse)').matches || !!window.ReactNativeWebView || /Android|iPhone|iPad/.test(navigator.userAgent);
   const FONT = 'ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Varela Round", "Nunito", "Segoe UI", system-ui, sans-serif';
 
   const store = {
